@@ -1,0 +1,32 @@
+# Spark standalone cluster: 1 master + N workers on one EC2 instance.
+#   cd infra && docker compose up -d --build --scale spark-worker=3
+#   Spark UI: http://<ec2-public-ip>:8080   (open the port in the EC2 security group, or use an SSH tunnel)
+# The project folder is mounted at /workspace in every container.
+services:
+  spark-master:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    image: hn-spark:3.5.8
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    hostname: spark-master
+    working_dir: /workspace
+    environment:
+      - SPARK_NO_DAEMONIZE=true
+      - PYTHONPATH=/workspace          # so executors can import config.py and src/
+    ports:
+      - "7077:7077"     # cluster port
+      - "8080:8080"     # master web UI
+      - "4040:4040"     # application UI (while a job runs)
+    volumes:
+      - ..:/workspace
+
+  spark-worker:
+    image: hn-spark:3.5.8
+    depends_on: [spark-master]
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment:
+      - SPARK_NO_DAEMONIZE=true
+      - PYTHONPATH=/workspace
+      - SPARK_WORKER_CORES=${SPARK_WORKER_CORES:-2}
+      - SPARK_WORKER_MEMORY=${SPARK_WORKER_MEMORY:-4g}
+    volumes:
+      - ..:/workspace

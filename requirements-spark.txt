@@ -1,0 +1,10 @@
+# Data processing on EC2 (Spark driver + workers). Also used inside the Spark Docker image.
+pyspark==3.5.8
+pandas>=2.0
+pyarrow>=14
+numpy>=1.24
+huggingface_hub>=0.24
+tabulate>=0.9
+# for distributed scoring with pandas_udf (CPU)
+torch>=2.1
+transformers>=4.40

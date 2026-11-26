@@ -1,0 +1,24 @@
+# data/, models/, outputs/ are NOT ignored: anything placed there can be committed.
+# GitHub rejects files > 100 MB — keep large datasets and model weights on Google Drive / S3.
+
+# ---- private / per-person files ----
+docs/proposal.md
+local_settings.py
+.env
+*.pem
+.aws/
+
+# ---- python / notebooks ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# ---- spark / os ----
+spark-warehouse/
+metastore_db/
+derby.log
+.DS_Store
+Thumbs.db
+desktop.ini
