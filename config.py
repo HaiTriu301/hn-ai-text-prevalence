@@ -59,7 +59,7 @@ def _setting(name: str, default):
 
 
 # =============================================================================
-# Paths (local / Google Drive / Colab)
+# Paths (your machine / Google Drive)
 # =============================================================================
 STORAGE_ROOT = Path(_setting("STORAGE_ROOT", ROOT)).expanduser()
 
@@ -79,8 +79,8 @@ BENCHMARKS_DIR = OUTPUTS_DIR / "benchmarks"
 
 RAID_TRAIN_PARQUET = Path(_setting("RAID_TRAIN_PARQUET", RAID_RAW_DIR / "train.parquet")).expanduser()
 RAID_CLEAN_PARQUET = PROCESSED_DIR / "raid_noattack_6dom_clean.parquet"
-RAID_ATTACKED_VAL_PARQUET = PROCESSED_DIR / "raid_attacked_val.parquet"   # E5, from 03_build_attacked_eval.py
 HN_TESTSET_PARQUET = PROCESSED_DIR / "hn_testset.parquet"
+RAID_ATTACKED_VAL_PARQUET = PROCESSED_DIR / "raid_attacked_val.parquet"   # E5: attacked copies of val texts
 
 
 def raid_ratio_path(k: int) -> Path:
@@ -102,11 +102,14 @@ S3_MODELS = f"{S3_BUCKET}/models"
 # Hacker News processing
 # =============================================================================
 HN_REPO_ID = "open-index/hacker-news"   # Hugging Face dataset id
-HN_YEARS = list(range(2019, 2027))      # years to download / analyse
+HN_DOWNLOAD_YEARS = list(range(2006, 2027))   # full dump on S3 (Volume, ETL, E1-E3)
+HN_YEARS = list(range(2019, 2027))      # years analysed for AI prevalence
 HN_CONTROL_YEARS = [2019, 2020, 2021]   # pre-ChatGPT years = human-only control period
 HN_MIN_WORDS = 50                       # only texts with >= 50 words are scored
 HN_SAMPLE_PER_MONTH = 10_000            # comments sampled per month (stratified)
-HN_LENGTH_STRATA = [50, 100, 200, 10_000]   # word-count strata used for sampling
+HN_LENGTH_STRATA = [50, 100, 200, 10_000]   # word-count strata used for sampling (50-100, 100-200, 200+)
+HN_ROOT_KINDS = ["ask_hn", "show_hn", "other"]   # type of the root story a comment belongs to
+ITS_BREAK_MONTH = "2022-12"             # first full month after ChatGPT (released 2022-11-30)
 
 # =============================================================================
 # RAID preparation (scripts/raid/)
@@ -140,6 +143,14 @@ EVAL_BATCH_SIZE = 64
 LEARNING_RATE = 2e-5
 WEIGHT_DECAY = 0.01
 WARMUP_RATIO = 0.06
+
+# Zero-shot detectors (scripts/detector/zero_shot_predict.py). Scores are oriented so that
+# HIGHER = MORE LIKELY AI for every detector, so all metric code works unchanged.
+PERPLEXITY_MODEL = "openai-community/gpt2"            # baseline: low perplexity -> AI
+BINOCULARS_OBSERVER = "Qwen/Qwen2.5-0.5B"             # Binoculars pair: must share one tokenizer
+BINOCULARS_PERFORMER = "Qwen/Qwen2.5-0.5B-Instruct"
+ZERO_SHOT_MAX_LENGTH = 256
+DETECTORS = ["roberta", "perplexity", "binoculars"]   # names used in prediction / report file names
 
 # =============================================================================
 # Evaluation and prevalence estimation (scripts/detector/, scripts/analysis/)
