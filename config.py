@@ -79,6 +79,7 @@ BENCHMARKS_DIR = OUTPUTS_DIR / "benchmarks"
 
 RAID_TRAIN_PARQUET = Path(_setting("RAID_TRAIN_PARQUET", RAID_RAW_DIR / "train.parquet")).expanduser()
 RAID_CLEAN_PARQUET = PROCESSED_DIR / "raid_noattack_6dom_clean.parquet"
+RAID_ATTACKED_VAL_PARQUET = PROCESSED_DIR / "raid_attacked_val.parquet"   # E5, from 03_build_attacked_eval.py
 HN_TESTSET_PARQUET = PROCESSED_DIR / "hn_testset.parquet"
 
 

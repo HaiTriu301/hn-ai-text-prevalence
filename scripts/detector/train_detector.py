@@ -5,7 +5,7 @@ TRAINING ONLY: fine-tune RoBERTa as a human (0) vs AI (1) classifier on one RAID
 ratio dataset, then score its validation split.
 (Metrics are computed in evaluate.py / compare_runs.py.)
 
-Run on a GPU machine (Kaggle / Colab / EC2 GPU). CPU works but is very slow.
+Run on a machine with an NVIDIA GPU (your own machine via VS Code). CPU works but is very slow: lighter settings in RUNBOOK appendix A.
 
 Balancing strategies (--balance):
   none          train on the file as is                  (e.g. run A: ratio 1:1)
@@ -56,7 +56,7 @@ def parse_args():
     p.add_argument("--batch_size", type=int, default=C.TRAIN_BATCH_SIZE)
     p.add_argument("--eval_batch_size", type=int, default=C.EVAL_BATCH_SIZE)
     p.add_argument("--lr", type=float, default=C.LEARNING_RATE)
-    p.add_argument("--max_train_samples", type=int, default=None, help="subsample train split (for quick tests)")
+    p.add_argument("--max_train_samples", type=int, default=None, help="subsample the train split, keeping the human:AI ratio (quick tests / CPU)")
     p.add_argument("--seed", type=int, default=C.SEED)
     return p.parse_args()
 
@@ -95,8 +95,9 @@ class WeightedTrainer(Trainer):
 def prepare_train_split(df: pd.DataFrame, balance: str, max_samples, seed: int) -> pd.DataFrame:
     train = df[df["split"] == "train"]
     if max_samples and len(train) > max_samples:
-        train = train.groupby("label", group_keys=False).apply(
-            lambda g: g.sample(n=min(len(g), max_samples // 2), random_state=seed))
+        # stratified subsample that KEEPS the human:AI ratio of the file (1:1 or 1:3),
+        # so runs B/C still see an imbalanced train set (DataFrameGroupBy.sample keeps all columns)
+        train = train.groupby("label").sample(frac=max_samples / len(train), random_state=seed)
     if balance == "oversample":
         human, ai = train[train["label"] == 0], train[train["label"] == 1]
         if len(human) < len(ai):

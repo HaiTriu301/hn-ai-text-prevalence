@@ -113,7 +113,9 @@ def select_and_rank(df: pd.DataFrame):
     # rotation: each source starts at a different model, so models are evenly used overall
     models = sorted(ai["model"].unique())
     model_index = {m: i for i, m in enumerate(models)}
-    offset = ai["source_id"].map(lambda s: stable_hash(s) % len(models))
+    # .astype("int64"): with pandas >= 3, map() on a pyarrow string column returns int64[pyarrow],
+    # which does not support % -> force a plain numpy int column
+    offset = ai["source_id"].map(lambda s: stable_hash(s) % len(models)).astype("int64")
     ai["prio"] = (ai["model"].map(model_index) - offset) % len(models)
     ai = ai.sort_values(["source_id", "prio"])
     ai["rank"] = ai.groupby("source_id").cumcount()      # 0 = first AI text of the source
