@@ -6,7 +6,8 @@ Use it for the RAID val set of another run, the self-made Hacker News test set,
 or a sample of Hacker News comments (single machine; the Spark version comes later).
 
 Input : a parquet file with a `text` column (and optionally `label`, `id`, ... — all kept)
-Output: the same rows + a `score` column (probability of AI, 0..1)
+Output: the same rows + `score` (log-odds of AI: higher = more AI, used for every metric)
+        + `prob` (probability of AI, 0..1, = sigmoid(score), for reading only)
 
 Usage:
   # score the SAME evaluation set with every model, so runs are compared fairly
@@ -28,7 +29,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import config as C                                         # noqa: E402
-from src.inference import load_detector, score_texts       # noqa: E402
+from src.inference import load_detector, score_texts, to_prob   # noqa: E402
 from src.text_utils import clean_text, word_count           # noqa: E402
 
 
@@ -63,6 +64,7 @@ def main():
     print(f"Scoring {len(df):,} texts on {device} ...")
     df["score"] = score_texts(df[args.text_col].tolist(), tokenizer, model, device,
                               batch_size=args.batch_size, max_length=args.max_length)
+    df["prob"] = to_prob(df["score"])
 
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)

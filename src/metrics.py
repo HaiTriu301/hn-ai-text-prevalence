@@ -5,7 +5,8 @@ Metric functions for a binary detector.
 
 Conventions:
   y_true : 0 = human-written, 1 = AI-generated
-  scores : detector output, higher = more AI-like (probability in [0, 1])
+  scores : detector output, higher = more AI-like (RoBERTa: log-odds; zero-shot: their own scale)
+  probs  : optional probability of AI in [0, 1], only for the fixed 0.5 threshold
   A text is FLAGGED as AI when score > threshold.
 """
 
@@ -49,14 +50,15 @@ def rates_at_threshold(y_true, scores, threshold: float) -> dict:
     }
 
 
-def summarize(y_true, scores, target_fpr: float = 0.01) -> dict:
-    """Overall metrics: AUROC, average precision, metrics at 0.5 and at the FPR-calibrated threshold."""
+def summarize(y_true, scores, target_fpr: float = 0.01, probs=None) -> dict:
+    """Overall metrics: AUROC, average precision, metrics at probability 0.5 and at the FPR-calibrated threshold.
+    The 0.5 metrics use `probs` when given (RoBERTa); otherwise they are applied to `scores` as is."""
     y_true, scores = np.asarray(y_true), np.asarray(scores, dtype=float)
     out = {"n": int(len(y_true)), "n_human": int((y_true == 0).sum()), "n_ai": int((y_true == 1).sum())}
     both = out["n_human"] > 0 and out["n_ai"] > 0
     out["auroc"] = float(roc_auc_score(y_true, scores)) if both else float("nan")
     out["average_precision"] = float(average_precision_score(y_true, scores)) if both else float("nan")
-    out["at_0.5"] = rates_at_threshold(y_true, scores, 0.5)
+    out["at_0.5"] = rates_at_threshold(y_true, np.asarray(probs, dtype=float) if probs is not None else scores, 0.5)
     if out["n_human"] > 0:
         thr = threshold_at_fpr(y_true, scores, target_fpr)
         out[f"at_fpr_{target_fpr:g}"] = rates_at_threshold(y_true, scores, thr)
@@ -67,18 +69,22 @@ def breakdown(df: pd.DataFrame, group_col: str, threshold: float) -> pd.DataFram
     """Per-group metrics at a fixed threshold.
     - flag_rate = share of texts flagged as AI in the group.
       For a human-only group this is the group's FPR; for an AI-only group it is the TPR.
+    - tpr / fpr = flag rate among the group's AI / human texts (NaN if the group has none).
     - auroc is computed only when the group contains both classes.
     """
     rows = []
     for g, part in df.groupby(group_col, dropna=False):
         y, s = part["label"].to_numpy(), part["score"].to_numpy()
+        flagged = s > threshold
         both = (y == 0).any() and (y == 1).any()
         rows.append({
             group_col: g,
             "n": len(part),
             "n_human": int((y == 0).sum()),
             "n_ai": int((y == 1).sum()),
-            "flag_rate": float((s > threshold).mean()),
+            "flag_rate": float(flagged.mean()),
+            "tpr": float(flagged[y == 1].mean()) if (y == 1).any() else np.nan,
+            "fpr": float(flagged[y == 0].mean()) if (y == 0).any() else np.nan,
             "auroc": float(roc_auc_score(y, s)) if both else np.nan,
         })
     return pd.DataFrame(rows).sort_values("n", ascending=False).reset_index(drop=True)
