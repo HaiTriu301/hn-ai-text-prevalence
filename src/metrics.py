@@ -67,18 +67,22 @@ def breakdown(df: pd.DataFrame, group_col: str, threshold: float) -> pd.DataFram
     """Per-group metrics at a fixed threshold.
     - flag_rate = share of texts flagged as AI in the group.
       For a human-only group this is the group's FPR; for an AI-only group it is the TPR.
+    - tpr / fpr = flag rate among the group's AI / human texts (NaN if the group has none).
     - auroc is computed only when the group contains both classes.
     """
     rows = []
     for g, part in df.groupby(group_col, dropna=False):
         y, s = part["label"].to_numpy(), part["score"].to_numpy()
+        flagged = s > threshold
         both = (y == 0).any() and (y == 1).any()
         rows.append({
             group_col: g,
             "n": len(part),
             "n_human": int((y == 0).sum()),
             "n_ai": int((y == 1).sum()),
-            "flag_rate": float((s > threshold).mean()),
+            "flag_rate": float(flagged.mean()),
+            "tpr": float(flagged[y == 1].mean()) if (y == 1).any() else np.nan,
+            "fpr": float(flagged[y == 0].mean()) if (y == 0).any() else np.nan,
             "auroc": float(roc_auc_score(y, s)) if both else np.nan,
         })
     return pd.DataFrame(rows).sort_values("n", ascending=False).reset_index(drop=True)

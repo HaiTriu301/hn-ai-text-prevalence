@@ -16,6 +16,7 @@ Usage:
 """
 
 import argparse
+import glob
 import sys
 from pathlib import Path
 
@@ -40,8 +41,21 @@ def parse_args():
     return p.parse_args()
 
 
+def expand(patterns):
+    """Expand wildcards here, because Windows PowerShell passes '*' to Python unexpanded."""
+    files = []
+    for pat in patterns:
+        hits = sorted(glob.glob(pat)) if glob.has_magic(pat) else [pat]
+        if not hits:
+            sys.exit(f"ERROR: no file matches {pat}")
+        files += hits
+    return files
+
+
 def main():
     args = parse_args()
+    args.preds = expand(args.preds)
+    print("Comparing:", *args.preds, sep="\n  ")
     if args.labels and len(args.labels) != len(args.preds):
         sys.exit("ERROR: --labels must have the same length as --preds")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
