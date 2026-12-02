@@ -5,7 +5,8 @@ Metric functions for a binary detector.
 
 Conventions:
   y_true : 0 = human-written, 1 = AI-generated
-  scores : detector output, higher = more AI-like (probability in [0, 1])
+  scores : detector output, higher = more AI-like (RoBERTa: log-odds; zero-shot: their own scale)
+  probs  : optional probability of AI in [0, 1], only for the fixed 0.5 threshold
   A text is FLAGGED as AI when score > threshold.
 """
 
@@ -49,14 +50,15 @@ def rates_at_threshold(y_true, scores, threshold: float) -> dict:
     }
 
 
-def summarize(y_true, scores, target_fpr: float = 0.01) -> dict:
-    """Overall metrics: AUROC, average precision, metrics at 0.5 and at the FPR-calibrated threshold."""
+def summarize(y_true, scores, target_fpr: float = 0.01, probs=None) -> dict:
+    """Overall metrics: AUROC, average precision, metrics at probability 0.5 and at the FPR-calibrated threshold.
+    The 0.5 metrics use `probs` when given (RoBERTa); otherwise they are applied to `scores` as is."""
     y_true, scores = np.asarray(y_true), np.asarray(scores, dtype=float)
     out = {"n": int(len(y_true)), "n_human": int((y_true == 0).sum()), "n_ai": int((y_true == 1).sum())}
     both = out["n_human"] > 0 and out["n_ai"] > 0
     out["auroc"] = float(roc_auc_score(y_true, scores)) if both else float("nan")
     out["average_precision"] = float(average_precision_score(y_true, scores)) if both else float("nan")
-    out["at_0.5"] = rates_at_threshold(y_true, scores, 0.5)
+    out["at_0.5"] = rates_at_threshold(y_true, np.asarray(probs, dtype=float) if probs is not None else scores, 0.5)
     if out["n_human"] > 0:
         thr = threshold_at_fpr(y_true, scores, target_fpr)
         out[f"at_fpr_{target_fpr:g}"] = rates_at_threshold(y_true, scores, thr)

@@ -14,7 +14,7 @@ Balancing strategies (--balance):
 
 Outputs:
   models/<run_name>/                               fine-tuned model + tokenizer + run_config.json
-  outputs/predictions/<run_name>__raid_val.parquet  validation scores (id, label, score, model, domain, ...)
+  outputs/predictions/<run_name>__raid_val.parquet  validation scores (id, label, score = log-odds, prob, model, ...)
 
 Usage (examples):
   python scripts/detector/train_detector.py --ratio 1 --balance none         --run_name A_ratio1
@@ -39,9 +39,9 @@ from transformers import (AutoModelForSequenceClassification, AutoTokenizer,
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import config as C                              # noqa: E402
-from src.inference import score_texts           # noqa: E402
+from src.inference import score_texts, to_prob  # noqa: E402
 
-PRED_COLUMNS = ["id", "source_id", "label", "score", "model", "domain", "n_words"]
+PRED_COLUMNS = ["id", "source_id", "label", "score", "prob", "model", "domain", "n_words"]
 
 
 def parse_args():
@@ -170,6 +170,7 @@ def main():
     trainer.model.eval()
     val_df["score"] = score_texts(val_df["text"].tolist(), tokenizer, trainer.model, device,
                                   batch_size=args.eval_batch_size, max_length=args.max_length)
+    val_df["prob"] = to_prob(val_df["score"])
     C.PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
     pred_path = C.PREDICTIONS_DIR / f"{args.run_name}__raid_val.parquet"
     val_df[PRED_COLUMNS].to_parquet(pred_path, index=False)
