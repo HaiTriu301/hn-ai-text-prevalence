@@ -76,12 +76,10 @@ def main():
     thr = summary[key]["threshold"] if key in summary else 0.5
 
     tables = {}
-    if "attack" in df.columns:
-        tables["by_attack"] = breakdown(df, "attack", thr)
-    if "model" in df.columns:
-        tables["by_model"] = breakdown(df, "model", thr)
-    if "domain" in df.columns:
-        tables["by_domain"] = breakdown(df, "domain", thr)
+    # RAID columns (attack, model, domain) and HN test set columns (split, generator, mode, kind)
+    for col in ("split", "attack", "model", "generator", "mode", "kind", "domain"):
+        if col in df.columns and df[col].nunique(dropna=False) > 1:
+            tables[f"by_{col}"] = breakdown(df, col, thr)
     if "n_words" in df.columns:
         df["length_bucket"] = pd.cut(df["n_words"], bins=C.LENGTH_BUCKETS, right=False).astype(str)
         tables["by_length"] = breakdown(df, "length_bucket", thr)
