@@ -49,3 +49,32 @@ def bootstrap_ci(flags, tpr: float, fpr: float, rounds: int = 1000, alpha: float
     values = values[~np.isnan(values)]
     low, high = np.quantile(values, [alpha / 2, 1 - alpha / 2]) if len(values) else (np.nan, np.nan)
     return float(estimate), float(low), float(high)
+
+
+# ---------------------------------------------------------------- vectorised helpers (phase 7 bootstrap)
+
+def adjusted_count_array(q, tpr, fpr) -> np.ndarray:
+    """adjusted_count for arrays (broadcasting). NaN where TPR - FPR <= 0."""
+    q, tpr, fpr = (np.asarray(x, dtype=float) for x in (q, tpr, fpr))
+    denom = tpr - fpr
+    with np.errstate(divide="ignore", invalid="ignore"):
+        p = np.where(denom > 0, (q - fpr) / denom, np.nan)
+    return np.clip(p, 0.0, 1.0)
+
+
+def bootstrap_means(values, rounds: int, rng, weights=None, max_cells: int = 20_000_000) -> np.ndarray:
+    """`rounds` bootstrap replicates of the (weighted) mean of `values` (resampling rows with replacement).
+    Works in chunks so large groups do not need rounds x n memory at once."""
+    v = np.asarray(values, dtype=float)
+    w = np.ones_like(v) if weights is None else np.asarray(weights, dtype=float)
+    n = len(v)
+    if n == 0:
+        return np.full(rounds, np.nan)
+    out = np.empty(rounds)
+    step = max(1, max_cells // n)
+    for start in range(0, rounds, step):
+        k = min(step, rounds - start)
+        idx = rng.integers(0, n, size=(k, n))
+        ww = w[idx]
+        out[start:start + k] = (ww * v[idx]).sum(axis=1) / ww.sum(axis=1)
+    return out
