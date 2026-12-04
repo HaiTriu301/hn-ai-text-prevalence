@@ -7,12 +7,16 @@ Owner : TV4
 Status: TODO (skeleton — interface and steps are fixed, implementation pending)
 Runs on: local
 
+Detectors: config.DETECTORS — RoBERTa run B_ratio3_weighted (main) and perplexity (baseline).
+
 Input :
-  - outputs/predictions/<run>__hn_testset.parquet (scores from scripts/detector/predict.py on config.HN_TESTSET_PARQUET)
+  - outputs/predictions/<run>__hn_testset.parquet (scores from predict.py / zero_shot_predict.py on
+    config.HN_TESTSET_PARQUET; <run> = B_ratio3_weighted or perplexity)
   - optionally: scores of real HN control-year texts (2019–2021) — all assumed human
 Output:
-  - outputs/reports/<run>__calibration.json — threshold, tpr, fpr (calibration split),
-  - tpr/fpr on holdout, per-generator and per-mode TPR, FPR per kind (comment vs post)
+  - outputs/reports/<run>__calibration.json — threshold (calibration split), tpr/fpr on holdout,
+    TPR per generator and per mode (new = fully AI-written, edit = AI-polished), FPR per kind
+    (B on HN: TPR new ~0.62, edit ~0.06 — the prevalence uses TPR(new) as main, TPR(all) as scenario)
 
 Steps:
   1. Threshold = src.metrics.threshold_at_fpr(human scores of calibration split, config.TARGET_FPR).
@@ -21,7 +25,8 @@ Steps:
   4. Save the calibration flags too (needed by the bootstrap in estimate_prevalence.py).
 
 Usage:
-  python scripts/analysis/calibrate.py --run A_ratio1
+  python scripts/analysis/calibrate.py --run B_ratio3_weighted
+  python scripts/analysis/calibrate.py --run perplexity
 """
 
 import argparse

@@ -3,10 +3,12 @@ zero_shot_predict.py
 ====================
 INFERENCE ONLY: score a dataset with a zero-shot detector (perplexity GPT-2 or Binoculars).
 Same input/output format as predict.py, so evaluate.py / compare_runs.py / calibrate.py
-work for all three detectors. Score orientation: HIGHER = MORE LIKELY AI.
+work for every detector. Score orientation: HIGHER = MORE LIKELY AI.
+Binoculars is used only for the phase 2 comparison on RAID (and was checked on the HN test set);
+the HN prevalence (phases 6-7) uses RoBERTa run B + perplexity (see config.DETECTORS).
 
 Owner : TV3
-Runs on: perplexity -> CPU is fine for a few thousand texts; binoculars -> local NVIDIA GPU (CPU: smaller pair + --limit, RUNBOOK appendix A)
+Runs on: perplexity -> CPU is fine for a few thousand texts; binoculars -> local NVIDIA GPU
 
 Input : parquet with a `text` column (other columns are kept)
 Output: same rows + `score` (+ `detector` column)
@@ -15,9 +17,12 @@ Usage (paths relative to STORAGE_ROOT, see README):
   python scripts/detector/zero_shot_predict.py --detector perplexity \
       --input data/processed/raid_ratio1to3.parquet --split val \
       --output outputs/predictions/perplexity__raid13_val.parquet
-  python scripts/detector/zero_shot_predict.py --detector binoculars \
+  python scripts/detector/zero_shot_predict.py --detector perplexity \
       --input data/processed/hn_testset.parquet \
-      --output outputs/predictions/binoculars__hn_testset.parquet
+      --output outputs/predictions/perplexity__hn_testset.parquet
+  python scripts/detector/zero_shot_predict.py --detector binoculars \
+      --input data/processed/raid_ratio1to3.parquet --split val \
+      --output outputs/predictions/binoculars__raid13_val.parquet      # phase 2 only
   # quick test on a subset
   python scripts/detector/zero_shot_predict.py --detector perplexity --input ... --output ... --limit 200
 """

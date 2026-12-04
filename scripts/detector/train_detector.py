@@ -5,7 +5,7 @@ TRAINING ONLY: fine-tune RoBERTa as a human (0) vs AI (1) classifier on one RAID
 ratio dataset, then score its validation split.
 (Metrics are computed in evaluate.py / compare_runs.py.)
 
-Run on a machine with an NVIDIA GPU (your own machine via VS Code). CPU works but is very slow: lighter settings in RUNBOOK appendix A.
+Run on a machine with an NVIDIA GPU (your own machine via VS Code). CPU works but is very slow (lighter: --model_name distilbert/distilroberta-base --max_length 128 --max_train_samples 20000).
 
 Balancing strategies (--balance):
   none          train on the file as is                  (e.g. run A: ratio 1:1)
