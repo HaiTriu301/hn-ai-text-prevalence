@@ -19,7 +19,7 @@ Output: outputs/reports/its/<name>__coefficients.csv   one row per group: b0..b3
         (counterfactual = pre-break trend extended; used by plots.py)
 
 Usage:
-  python scripts/analysis/breakpoint_its.py --input <STORAGE_ROOT>/outputs/reports/B_ratio3_weighted__prevalence_by_month.csv --group kind
+  python scripts/analysis/breakpoint_its.py --input <STORAGE_ROOT>/outputs/reports/prevalence/B_ratio3_weighted__by_month.csv --group kind
   python scripts/analysis/breakpoint_its.py --input file.csv --value q_cc --group kind --hac_lags 6
 """
 

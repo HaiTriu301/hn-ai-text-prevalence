@@ -24,7 +24,7 @@ Output: outputs/figures/*.png (dpi 200); with --copy also report/figures/ (commi
 | detectors    | detectors_quarterly.png  quarterly AI share of every run (B vs perplexity)                 |
 | calibration  | calibration_<run>.png holdout TPR overall / per mode / per generator, FPR, with 95 % CI   |
 | roc          | roc_hn_testset.png    holdout ROC on the HN test set, log FPR axis, target FPR marked      |
-| benchmarks   | bench_*.png           E1–E4 charts for the CSVs that exist                                |
+| benchmarks   | bench_*.png           E0–E4 charts for the CSVs that exist                                |
 
 Usage:
   python scripts/analysis/plots.py
@@ -135,6 +135,7 @@ def pct_axis(ax, top=None):
 def date_axis(ax):
     ax.xaxis.set_major_locator(mdates.YearLocator())
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    ax.set_xlim(pd.Timestamp(f"{min(C.HN_YEARS)}-01-01"), pd.Timestamp(f"{max(C.HN_YEARS)}-12-31"))
 
 
 # ------------------------------------------------------------------ figures
@@ -348,19 +349,26 @@ def fig_benchmarks(saved):
     t = read_csv(b / "e1_storage_formats.csv")
     if t is not None and {"format", "size_bytes"} <= set(t.columns):
         found = True
-        g = t.groupby("format").median(numeric_only=True)
-        cols = [c for c in ("read_full_s", "read_2cols_s", "filter_s") if c in g.columns]
-        fig, axes = plt.subplots(1, 1 + bool(cols), figsize=(10 if cols else 5.5, 3.8))
+        nice = {"csv": "CSV", "json": "JSON", "parquet_snappy": "Parquet\nsnappy", "parquet_zstd": "Parquet\nzstd"}
+        order = [f for f in nice if f in set(t["format"])] + [f for f in t["format"].unique() if f not in nice]
+        g = t.groupby("format").median(numeric_only=True).reindex(order)
+        labels = [nice.get(f, f) for f in g.index]
+        cols = [(c, n) for c, n in (("read_full_s", "full scan"), ("read_2cols_s", "2 columns"), ("filter_s", "filter"))
+                if c in g.columns]
+        fig, axes = plt.subplots(1, 1 + bool(cols), figsize=(10 if cols else 5.5, 3.9))
         axes = np.atleast_1d(axes)
-        axes[0].bar(g.index, g["size_bytes"] / 1e9, color=SERIES[0], edgecolor="white", width=0.6, zorder=2)
-        axes[0].set_ylabel("size on S3 (GB)")
-        axes[0].set_title("E1 — size")
+        gb = g["size_bytes"].max() >= 2**30
+        axes[0].bar(np.arange(len(g)), g["size_bytes"] / (2**30 if gb else 2**20), color=SERIES[0],
+                    edgecolor="white", width=0.6, zorder=2)
+        axes[0].set_xticks(np.arange(len(g)), labels)
+        axes[0].set_ylabel(f"size on S3 ({'GiB' if gb else 'MiB'})")
+        axes[0].set_title("E1 — storage size")
         if cols:
             w = 0.8 / len(cols)
-            for i, c in enumerate(cols):
+            for i, (c, name) in enumerate(cols):
                 axes[1].bar(np.arange(len(g)) + i * w - 0.4 + w / 2, g[c], width=w, color=SERIES[i],
-                            edgecolor="white", lw=1, label=c, zorder=2)
-            axes[1].set_xticks(np.arange(len(g)), g.index)
+                            edgecolor="white", lw=1, label=name, zorder=2)
+            axes[1].set_xticks(np.arange(len(g)), labels)
             axes[1].set_ylabel("seconds (median)")
             axes[1].set_title("E1 — query time")
             axes[1].legend()
@@ -398,6 +406,57 @@ def fig_benchmarks(saved):
         ax.set_ylim(bottom=0)
         ax.legend(loc="upper left")
         save(fig, "bench_e3_workers.png", saved)
+    t = read_csv(b / "e0_single_machine.csv")
+    if t is not None and {"n_years", "peak_rss_gb", "total_s", "status"} <= set(t.columns):
+        found = True
+        ok = t[t["status"] == "ok"].groupby("n_years").median(numeric_only=True).reset_index()
+        bad = t[t["status"] != "ok"].drop_duplicates("n_years")
+        e2 = read_csv(b / "e2_data_scale.csv")
+        fig, axes = plt.subplots(1, 2, figsize=(10, 3.9))
+        ax = axes[0]
+        ax.plot(ok["n_years"], ok["peak_rss_gb"], marker="o", ms=5, color=SERIES[0], label="pandas, one process")
+        ram = pd.to_numeric(t.get("host_ram_gb"), errors="coerce").dropna()
+        if len(ram):
+            ax.axhline(ram.iloc[0], color=INK2, ls="--", lw=1)
+            ax.annotate(f"machine RAM {ram.iloc[0]:.0f} GB", (ax.get_xlim()[0], ram.iloc[0]), xytext=(4, 4),
+                        textcoords="offset points", fontsize=8, color=INK2)
+        for _, r in bad.iterrows():
+            ax.annotate(str(r["status"]).split(":")[0], (r["n_years"], ax.get_ylim()[1] * 0.92), ha="center",
+                        fontsize=8, color=SERIES[1])
+        ax.set_xlabel("years of HN data")
+        ax.set_ylabel("peak memory (GB)")
+        ax.set_title("E0 — memory on one machine")
+        ax.set_ylim(bottom=0)
+        ax = axes[1]
+        ax.plot(ok["n_years"], ok["total_s"] / 60, marker="o", ms=5, color=SERIES[0], label="pandas, one process")
+        if e2 is not None and {"n_years", "etl_s"} <= set(e2.columns):
+            g = e2.groupby("n_years").median(numeric_only=True).reset_index()
+            ax.plot(g["n_years"], g["etl_s"] / 60, marker="s", ms=5, color=SERIES[1], ls="--", label="Spark cluster (E2)")
+        ax.set_xlabel("years of HN data")
+        ax.set_ylabel("ETL time (minutes)")
+        ax.set_title("E0 vs E2 — ETL time")
+        ax.set_ylim(bottom=0)
+        ax.legend(loc="upper left")
+        save(fig, "bench_e0_single_machine.png", saved)
+    t = read_csv(b / "e4_scoring_throughput.csv")
+    if t is not None and {"rows_per_s", "max_length", "batch_size", "device"} <= set(t.columns):
+        found = True
+        t = t[t.get("status", "ok").astype(str) == "ok"] if "status" in t.columns else t
+        t = t.assign(setup=t["mode"].astype(str) + " · " + t["device"].astype(str).str.split("(").str[0].str.strip()
+                     + " · " + t["detector"].astype(str))
+        setups = t.groupby("setup")["rows_per_s"].max().sort_values(ascending=False).index[:len(SERIES)]
+        fig, ax = plt.subplots(figsize=(8, 4.2))
+        for i, sname in enumerate(setups):
+            g = (t[t["setup"] == sname].groupby("max_length")["rows_per_s"].max().reset_index())
+            ax.plot(g["max_length"], g["rows_per_s"], marker="o", ms=5, color=SERIES[i], ls=STYLES[i], label=sname)
+        ax.set_xscale("log", base=2)
+        ax.set_xticks(sorted(t["max_length"].unique()), [str(int(v)) for v in sorted(t["max_length"].unique())])
+        ax.set_yscale("log")
+        ax.set_xlabel("max_length (tokens)")
+        ax.set_ylabel("texts per second (best batch size), log scale")
+        ax.set_title("E4 — scoring throughput")
+        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, fontsize=8)
+        save(fig, "bench_e4_grid.png", saved)
     if not found:
         print(f"  skip benchmarks: no usable CSV in {b}")
 

@@ -103,7 +103,7 @@ S3_MODELS = f"{S3_BUCKET}/models"
 # =============================================================================
 HN_REPO_ID = "open-index/hacker-news"   # Hugging Face dataset id
 HN_DOWNLOAD_YEARS = list(range(2006, 2027))   # full dump on S3 (Volume, ETL, E1-E3)
-HN_YEARS = list(range(2019, 2027))      # years analysed for AI prevalence
+HN_YEARS = list(range(2019, 2026))      # years analysed for AI prevalence
 HN_CONTROL_YEARS = [2019, 2020, 2021]   # pre-ChatGPT years = human-only control period
 HN_MIN_WORDS = 50                       # only texts with >= 50 words are scored
 HN_SAMPLE_PER_MONTH = 10_000            # comments sampled per month (stratified)

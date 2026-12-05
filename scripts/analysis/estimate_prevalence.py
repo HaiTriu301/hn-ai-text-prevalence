@@ -195,6 +195,11 @@ def main():
         df = df[~df["id"].astype(str).isin(ids)]
         print(f"  excluded {before - len(df):,} rows used in the HN test set")
     df["flag"] = (df["score"].astype(float) > thr).astype(int)
+    outside = ~df["year"].isin(C.HN_YEARS)
+    if outside.any():
+        print(f"  left out {int(outside.sum()):,} rows outside the analysis years "
+              f"{min(C.HN_YEARS)}–{max(C.HN_YEARS)} (config.HN_YEARS)")
+        df = df[~outside]
     df["quarter"] = df["month"].str.slice(0, 4) + "-Q" + ((df["month"].str.slice(5, 7).astype(int) - 1) // 3 + 1).astype(str)
     df["period"] = period_of(df["month"])
 
